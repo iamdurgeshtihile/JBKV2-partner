@@ -1,0 +1,6 @@
+{
+  "name": "Partner Service Dashboard",
+  "description": "A real-time orders dashboard for service provider partners to view, monitor, and accept incoming service jobs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,57 @@
+{
+  "entities": {
+    "Order": {
+      "title": "Order",
+      "description": "An order job created by a customer that can be claimed by a service provider partner.",
+      "type": "object",
+      "properties": {
+        "customerName": {
+          "type": "string",
+          "description": "The name of the customer requesting the service"
+        },
+        "serviceType": {
+          "type": "string",
+          "description": "The type of service required, e.g. Plumbing, Cleaning, Handyman"
+        },
+        "price": {
+          "type": "number",
+          "description": "The payout rate or price for the accepted job"
+        },
+        "address": {
+          "type": "string",
+          "description": "The service location"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "completed", "cancelled"],
+          "description": "The current status of the order"
+        },
+        "partnerId": {
+          "type": "string",
+          "description": "The ID of the service provider partner who accepted the job, if status is accepted"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the order was created"
+        },
+        "acceptedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the order was accepted by a partner"
+        },
+        "description": {
+          "type": "string",
+          "description": "Details about the job request"
+        }
+      },
+      "required": ["customerName", "serviceType", "price", "address", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "orders/{orderId}": {
+      "schema": "Order",
+      "description": "Real-time collection of service orders"
+    }
+  }
+}

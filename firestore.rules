@@ -1,0 +1,91 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Helper Functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Order validation helper
+    function isValidOrder(data) {
+      return data.keys().hasAll(['customerName', 'serviceType', 'price', 'address', 'status', 'createdAt'])
+        && data.keys().size() <= 9
+        && data.customerName is string && data.customerName.size() <= 150
+        && data.serviceType is string && data.serviceType.size() <= 100
+        && data.price is number && data.price >= 0
+        && data.address is string && data.address.size() <= 300
+        && data.status in ['pending', 'accepted', 'completed', 'cancelled']
+        && (data.status != 'accepted' || (data.partnerId is string && data.partnerId.size() <= 128))
+        && (data.status != 'completed' || (data.partnerId is string && data.partnerId.size() <= 128))
+        && (data.status != 'cancelled' || !('partnerId' in data) || data.partnerId is string)
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1000));
+    }
+
+    match /orders/{orderId} {
+      // Get single order
+      allow get: if isSignedIn();
+
+      // List orders: enforce query filtering by status or partnerId
+      allow list: if isSignedIn() && (resource.data.status == 'pending' || resource.data.partnerId == request.auth.uid);
+
+      // Create an order (typically from customers, or for layout testing)
+      allow create: if isSignedIn()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time;
+
+      // Update of orders (specifically accepting a job, or complete/cancel)
+      allow update: if isSignedIn()
+        && isValidOrder(incoming())
+        && (
+          // Case 1: Accepting a job
+          (
+            existing().status == 'pending'
+            && incoming().status == 'accepted'
+            && incoming().partnerId == request.auth.uid
+            && incoming().createdAt == existing().createdAt
+            && incoming().customerName == existing().customerName
+            && incoming().serviceType == existing().serviceType
+            && incoming().price == existing().price
+            && incoming().address == existing().address
+            && (!('description' in incoming()) || !('description' in existing()) || incoming().description == existing().description)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'partnerId', 'acceptedAt'])
+          )
+          // Case 2: Completing or cancelling the job once accepted
+          || (
+            existing().status == 'accepted'
+            && existing().partnerId == request.auth.uid
+            && incoming().status in ['completed', 'cancelled']
+            && incoming().partnerId == existing().partnerId
+            && incoming().createdAt == existing().createdAt
+            && incoming().customerName == existing().customerName
+            && incoming().serviceType == existing().serviceType
+            && incoming().price == existing().price
+            && incoming().address == existing().address
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+          )
+        );
+
+      // No deleting of order histories to prevent loss of data
+      allow delete: if false;
+    }
+  }
+}
